@@ -38,7 +38,8 @@ export const productService = {
     try {
       const { data } = await api.get('/api/products', { params });
       return data;
-    } catch {
+    } catch(err)  {
+      console.error('API greska:', err.message);
       // Mock fallback za razvoj bez backend-a
       let result = [...MOCK_PRODUCTS];
       if (params.kategorija && params.kategorija !== 'Sve')
@@ -112,13 +113,13 @@ export const userService = {
     }
   },
 
-  /** Registracija */
-  register: async (ime, email, password) => {
+   /** Registracija */
+  register: async (ime, email, password, datumRodjenja) => {
     try {
-      const { data } = await api.post('/api/users', { ime, email, password });
+      const { data } = await api.post('/api/users', { ime, email, password, datumRodjenja });
       return data;
     } catch {
-      return { _id: Date.now().toString(), ime, email, role: 'kupac', token: 'mock-token' };
+      return { _id: Date.now().toString(), ime, email, datumRodjenja, role: 'kupac', token: 'mock-token' };
     }
   },
 

@@ -1,3 +1,4 @@
+import { userService } from '../services/api';
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
@@ -16,19 +17,12 @@ export const PrijavaPage = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e) => {
+ const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
-      // Mock prijava — prihvata bilo koji email/lozinka
-      const user = {
-        _id: 'user_' + Date.now(),
-        ime: form.email.split('@')[0],
-        email: form.email,
-        role: form.email.includes('admin') ? 'admin' : 'user',
-        token: 'mock-token-' + Date.now(),
-      };
+      const user = await userService.login(form.email, form.lozinka);
       dispatch(setCredentials(user));
       navigate(user.role === 'admin' ? '/admin' : redirect);
     } catch (err) {
@@ -109,7 +103,7 @@ export const RegistracijaPage = () => {
   const location = useLocation();
   const redirect = new URLSearchParams(location.search).get('redirect') || '/';
 
-  const [form, setForm] = useState({ ime: '', prezime: '', email: '', lozinka: '', potvrda: '', telefon: '' });
+  const [form, setForm] = useState({ ime: '', prezime: '', email: '', lozinka: '', potvrda: '', telefon: '', datumRodjenja: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -118,16 +112,12 @@ export const RegistracijaPage = () => {
     setError('');
     if (form.lozinka !== form.potvrda) { setError('Lozinke se ne poklapaju.'); return; }
     if (form.lozinka.length < 6) { setError('Lozinka mora imati najmanje 6 karaktera.'); return; }
+    if (!form.datumRodjenja) { setError('Datum rođenja je obavezan.'); return; }
+    const rodjen = new Date(form.datumRodjenja);
+    if (rodjen > new Date()) { setError('Datum rođenja ne može biti u budućnosti.'); return; }
     setLoading(true);
     try {
-      // Mock registracija — kreira korisnika odmah
-      const user = {
-        _id: 'user_' + Date.now(),
-        ime: `${form.ime} ${form.prezime}`,
-        email: form.email,
-        role: 'user',
-        token: 'mock-token-' + Date.now(),
-      };
+      const user = await userService.register(`${form.ime} ${form.prezime}`, form.email, form.lozinka, form.datumRodjenja);
       dispatch(setCredentials(user));
       navigate(redirect);
     } catch (err) {
@@ -168,6 +158,20 @@ export const RegistracijaPage = () => {
         </div>
         {field('email', 'Email adresa', 'email', 'vase@email.com')}
         {field('telefon', 'Telefon (opciono)', 'tel', '+381 ...', false)}
+        <div style={{ marginBottom: 16 }}>
+  <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Datum rođenja</label>
+  <input
+    type="date"
+    className="form-input"
+    value={form.datumRodjenja}
+    max={new Date().toISOString().split('T')[0]}
+    onChange={e => setForm({ ...form, datumRodjenja: e.target.value })}
+    required
+  />
+  <p style={{ fontSize: 12, color: 'var(--brand-text-muted)', marginTop: 6 }}>
+    🔒 Potreban za kupovinu alkoholnih pića (zakonski minimum 18 godina)
+  </p>
+</div>
         {field('lozinka', 'Lozinka', 'password', 'Min. 6 karaktera')}
         {field('potvrda', 'Potvrdite lozinku', 'password', 'Ponovite lozinku')}
 

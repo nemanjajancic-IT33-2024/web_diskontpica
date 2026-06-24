@@ -1,12 +1,18 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
-import { MOCK_PRODUCTS } from '../utils/mockData';
+import { useState, useEffect } from 'react';
+import { productService } from '../services/api';
 
 const HomePage = () => {
-  const featured = MOCK_PRODUCTS.slice(0, 4);
-  const onSale = MOCK_PRODUCTS.filter(p => p.akcija);
-  const newItems = MOCK_PRODUCTS.filter(p => p.novo);
+  const [allProducts, setAllProducts] = useState([]);
+
+useEffect(() => {
+  productService.getAll().then(data => setAllProducts(data));
+}, []);
+const featured = allProducts.slice(0, 4);
+const onSale = allProducts.filter(p => p.akcija);
+const newItems = allProducts.filter(p => p.novo);
 
   return (
     <div>

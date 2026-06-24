@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
-import { MOCK_PRODUCTS, KATEGORIJE } from '../utils/mockData';
+import { productService } from '../services/api';
+import { KATEGORIJE } from '../utils/mockData';
 
 const ProizvodiPage = () => {
   const location = useLocation();
@@ -13,6 +14,11 @@ const ProizvodiPage = () => {
   const [sortBy, setSortBy] = useState('naziv');
   const [showAkcija, setShowAkcija] = useState(params.get('akcija') === 'true');
   const [maxCena, setMaxCena] = useState(10000);
+  const [products, setProducts] = useState([]);
+
+  useEffect(() => {
+  productService.getAll().then(data => setProducts(data));
+}, []);
 
   useEffect(() => {
     const k = params.get('kategorija');
@@ -21,7 +27,7 @@ const ProizvodiPage = () => {
     if (a === 'true') setShowAkcija(true);
   }, [location.search]);
 
-  const filtered = MOCK_PRODUCTS
+const filtered = products
     .filter(p => {
       if (search && !p.naziv.toLowerCase().includes(search.toLowerCase()) &&
           !p.kategorija.toLowerCase().includes(search.toLowerCase())) return false;
@@ -47,7 +53,7 @@ const ProizvodiPage = () => {
             Naša ponuda pića
           </h1>
           <p style={{ color: 'rgba(255,255,255,0.65)', margin: '10px 0 24px', fontSize: 16 }}>
-            {MOCK_PRODUCTS.length} proizvoda • Besplatna dostava za narudžbine preko 5.000 RSD
+            {products.length} proizvoda • Besplatna dostava za narudžbine preko 5.000 RSD
           </p>
           {/* Search */}
           <div style={{ position: 'relative', maxWidth: 480 }}>

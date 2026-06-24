@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, Outlet, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { logout } from '../slices/authSlice';
-import { MOCK_PRODUCTS, MOCK_ORDERS, MOCK_USERS, formatCena, KATEGORIJE } from '../utils/mockData';
+import { formatCena, KATEGORIJE } from '../utils/mockData';
+import { productService, orderService, userService } from '../services/api';
 
 const AdminSidebar = () => {
   const dispatch = useDispatch();
@@ -20,6 +21,11 @@ const AdminSidebar = () => {
   const isActive = (path) => path === '/admin'
     ? location.pathname === '/admin'
     : location.pathname.startsWith(path);
+
+  const handleLogout = () => {
+    dispatch(logout());
+    navigate('/');
+  };
 
   return (
     <div className="admin-sidebar">
@@ -63,13 +69,10 @@ const AdminSidebar = () => {
         <div style={{ display: 'flex', gap: 8 }}>
           <Link to="/" style={{ flex: 1 }}>
             <button style={{ width: '100%', background: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.7)', border: 'none', borderRadius: 6, padding: '7px', fontSize: 12, cursor: 'pointer' }}>
-              🌐 Sajt
+              🏠 Početna
             </button>
           </Link>
-          <button
-            onClick={() => { dispatch(logout()); navigate('/'); }}
-            style={{ flex: 1, background: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.7)', border: 'none', borderRadius: 6, padding: '7px', fontSize: 12, cursor: 'pointer' }}
-          >
+          <button onClick={handleLogout} style={{ flex: 1, background: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.7)', border: 'none', borderRadius: 6, padding: '7px', fontSize: 12, cursor: 'pointer' }}>
             🚪 Odjava
           </button>
         </div>
@@ -79,21 +82,6 @@ const AdminSidebar = () => {
 };
 
 export const AdminLayout = () => {
-  const { userInfo } = useSelector((state) => state.auth);
-  const isAdmin = () => userInfo?.role === 'admin';
-  const navigate = useNavigate();
-
-  if (!isAdmin()) {
-    return (
-      <div style={{ textAlign: 'center', padding: 80 }}>
-        <div style={{ fontSize: 64, marginBottom: 16 }}>🚫</div>
-        <h3>Pristup odbijen</h3>
-        <p style={{ color: 'var(--brand-text-muted)', marginBottom: 24 }}>Nemate dozvolu za pristup admin panelu.</p>
-        <button className="btn-brand" onClick={() => navigate('/')}>Početna</button>
-      </div>
-    );
-  }
-
   return (
     <div style={{ display: 'flex' }}>
       <AdminSidebar />
@@ -105,12 +93,22 @@ export const AdminLayout = () => {
 };
 
 export const AdminDashboard = () => {
-  const totalRevenue = MOCK_ORDERS.reduce((s, o) => s + o.ukupno, 0);
+  const [products, setProducts] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [users, setUsers] = useState([]);
+
+  useEffect(() => {
+    productService.getAll().then(setProducts);
+    orderService.getAll().then(setOrders);
+    userService.getAll().then(setUsers);
+  }, []);
+
+  const totalRevenue = orders.reduce((s, o) => s + o.ukupno, 0);
 
   const stats = [
-    ['📦', 'Ukupno narudžbina', MOCK_ORDERS.length, '↑ 12% ovaj mesec'],
-    ['🍶', 'Proizvoda u ponudi', MOCK_PRODUCTS.length, `${MOCK_PRODUCTS.filter(p => p.kolicina < 10).length} na izlasku`],
-    ['👥', 'Registrovanih korisnika', MOCK_USERS.length, '↑ 3 novi'],
+    ['📦', 'Ukupno narudžbina', orders.length, '↑ 12% ovaj mesec'],
+    ['🍶', 'Proizvoda u ponudi', products.length, `${products.filter(p => p.na_stanju < 10).length} na izlasku`],
+    ['👥', 'Registrovanih korisnika', users.length, '↑ 3 novi'],
     ['💰', 'Ukupan prihod', `${formatCena(totalRevenue)} RSD`, 'Svi periodi'],
   ];
 
@@ -146,10 +144,10 @@ export const AdminDashboard = () => {
                 </tr>
               </thead>
               <tbody>
-                {MOCK_ORDERS.map(o => (
+                {orders.map(o => (
                   <tr key={o._id}>
                     <td style={{ fontFamily: 'monospace', fontSize: 13 }}>{o._id}</td>
-                    <td>{o.korisnik}</td>
+                    {o.korisnik?.ime || o.korisnik}
                     <td style={{ fontWeight: 600 }}>{formatCena(o.ukupno)} RSD</td>
                     <td>
                       <span style={{
@@ -190,35 +188,44 @@ export const AdminDashboard = () => {
 };
 
 export const AdminProizvodi = () => {
-  const [products, setProducts] = useState(MOCK_PRODUCTS);
+  const [products, setProducts] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ naziv: '', kategorija: 'Viski', tip: 'alkohol', cena: '', kolicina: '', zapremina: '', opis: '' });
+  const [form, setForm] = useState({ naziv: '', kategorija: 'Viski', tip: 'domace', cena: '', na_stanju: '', zapremina: '', opis: '' });
   const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    productService.getAll().then(data => setProducts(data));
+  }, []);
 
   const filtered = products.filter(p => p.naziv.toLowerCase().includes(search.toLowerCase()));
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    const payload = { ...form, cena: +form.cena, na_stanju: +form.na_stanju };
     if (editing) {
-      setProducts(prev => prev.map(p => p._id === editing ? { ...p, ...form, cena: +form.cena, kolicina: +form.kolicina } : p));
+      const updated = await productService.update(editing, payload);
+      setProducts(prev => prev.map(p => p._id === editing ? updated : p));
     } else {
-      setProducts(prev => [...prev, { ...form, _id: Date.now().toString(), cena: +form.cena, kolicina: +form.kolicina, novo: true, akcija: false, popust: 0 }]);
+      const created = await productService.create(payload);
+      setProducts(prev => [...prev, created]);
     }
     setShowForm(false);
     setEditing(null);
-    setForm({ naziv: '', kategorija: 'Viski', tip: 'alkohol', cena: '', kolicina: '', zapremina: '', opis: '' });
+    setForm({ naziv: '', kategorija: 'Viski', tip: 'domace', cena: '', na_stanju: '', zapremina: '', opis: '' });
   };
 
   const handleEdit = (p) => {
     setEditing(p._id);
-    setForm({ naziv: p.naziv, kategorija: p.kategorija, tip: p.tip, cena: p.cena, kolicina: p.kolicina, zapremina: p.zapremina, opis: p.opis });
+    setForm({ naziv: p.naziv, kategorija: p.kategorija, tip: p.tip, cena: p.cena, na_stanju: p.na_stanju, zapremina: p.zapremina, opis: p.opis });
     setShowForm(true);
   };
 
-  const handleDelete = (id) => {
-    if (window.confirm('Da li ste sigurni da želite da obrišete ovaj proizvod?'))
+  const handleDelete = async (id) => {
+    if (window.confirm('Da li ste sigurni da želite da obrišete ovaj proizvod?')) {
+      await productService.delete(id);
       setProducts(prev => prev.filter(p => p._id !== id));
+    }
   };
 
   return (
@@ -265,8 +272,8 @@ export const AdminProizvodi = () => {
               <div className="col-md-3 mb-3">
                 <label style={{ fontSize: 13, fontWeight: 600, display: 'block', marginBottom: 6 }}>Tip</label>
                 <select className="form-input" value={form.tip} onChange={e => setForm({ ...form, tip: e.target.value })}>
-                  <option value="alkohol">Alkohol</option>
-                  <option value="bezalkohol">Bezalkohol</option>
+                  <option value="domace">Domaće</option>
+                  <option value="strano">Strano</option>
                 </select>
               </div>
               <div className="col-md-3 mb-3">
@@ -275,7 +282,7 @@ export const AdminProizvodi = () => {
               </div>
               <div className="col-md-3 mb-3">
                 <label style={{ fontSize: 13, fontWeight: 600, display: 'block', marginBottom: 6 }}>Količina *</label>
-                <input type="number" className="form-input" value={form.kolicina} onChange={e => setForm({ ...form, kolicina: e.target.value })} required />
+                <input type="number" className="form-input" value={form.na_stanju} onChange={e => setForm({ ...form, na_stanju: e.target.value })} required />
               </div>
               <div className="col-md-3 mb-3">
                 <label style={{ fontSize: 13, fontWeight: 600, display: 'block', marginBottom: 6 }}>Zapremina</label>
@@ -316,14 +323,14 @@ export const AdminProizvodi = () => {
                 <td style={{ fontWeight: 600 }}>{formatCena(p.cena)} RSD</td>
                 <td>
                   <span style={{
-                    color: p.kolicina < 10 ? '#e67e22' : 'var(--brand-success)',
-                    fontWeight: p.kolicina < 10 ? 600 : 400
+                    color: p.na_stanju < 10 ? '#e67e22' : 'var(--brand-success)',
+                    fontWeight: p.na_stanju < 10 ? 600 : 400
                   }}>
-                    {p.kolicina} kom
+                    {p.na_stanju} kom
                   </span>
                 </td>
                 <td>
-                  <span className={`badge-category ${p.tip === 'alkohol' ? 'badge-alkohol' : 'badge-bezalkohol'}`}>
+                  <span className={`badge-category ${p.tip === 'strano' ? 'badge-alkohol' : 'badge-bezalkohol'}`}>
                     {p.tip}
                   </span>
                 </td>
@@ -353,9 +360,18 @@ export const AdminProizvodi = () => {
 };
 
 export const AdminNarudzbine = () => {
-  const [orders, setOrders] = useState(MOCK_ORDERS);
+  const [orders, setOrders] = useState([]);
+
+  useEffect(() => {
+    orderService.getAll().then(setOrders);
+  }, []);
 
   const statusOptions = ['u obradi', 'poslato', 'isporučeno', 'otkazano'];
+
+  const handleStatusChange = async (id, status) => {
+    await orderService.updateStatus(id, status);
+    setOrders(prev => prev.map(o => o._id === id ? { ...o, status } : o));
+  };
 
   return (
     <div>
@@ -378,7 +394,7 @@ export const AdminNarudzbine = () => {
             {orders.map(o => (
               <tr key={o._id}>
                 <td style={{ fontFamily: 'monospace', fontWeight: 600 }}>{o._id}</td>
-                <td>{o.korisnik}</td>
+                <td>{o.korisnik?.ime || o.korisnik}</td>
                 <td style={{ fontWeight: 700 }}>{formatCena(o.ukupno)} RSD</td>
                 <td style={{ color: 'var(--brand-text-muted)', fontSize: 13 }}>{o.datum}</td>
                 <td>
@@ -394,7 +410,7 @@ export const AdminNarudzbine = () => {
                   <select
                     className="form-input"
                     value={o.status}
-                    onChange={e => setOrders(prev => prev.map(ord => ord._id === o._id ? { ...ord, status: e.target.value } : ord))}
+                    onChange={e => handleStatusChange(o._id, e.target.value)}
                     style={{ padding: '5px 10px', fontSize: 12, width: 'auto',
                       background: o.status === 'isporučeno' ? '#d4edda' : o.status === 'otkazano' ? '#f8d7da' : '#fff3cd' }}
                   >
@@ -411,7 +427,18 @@ export const AdminNarudzbine = () => {
 };
 
 export const AdminKorisnici = () => {
-  const [users, setUsers] = useState(MOCK_USERS);
+  const [users, setUsers] = useState([]);
+
+  useEffect(() => {
+    userService.getAll().then(setUsers);
+  }, []);
+
+  const handleDelete = async (id) => {
+    if (window.confirm('Obriši korisnika?')) {
+      await userService.delete(id);
+      setUsers(prev => prev.filter(x => x._id !== id));
+    }
+  };
 
   return (
     <div>
@@ -456,11 +483,11 @@ export const AdminKorisnici = () => {
                     {u.role === 'admin' ? '⚙️ Admin' : '👤 Kupac'}
                   </span>
                 </td>
-                <td style={{ color: 'var(--brand-text-muted)', fontSize: 13 }}>{u.datum}</td>
+                <td style={{ color: 'var(--brand-text-muted)', fontSize: 13 }}>{u.createdAt ? u.createdAt.split('T')[0] : (u.datum || '-')}</td>
                 <td>
                   {u.role !== 'admin' && (
                     <button
-                      onClick={() => { if (window.confirm('Obriši korisnika?')) setUsers(prev => prev.filter(x => x._id !== u._id)); }}
+                      onClick={() => handleDelete(u._id)}
                       style={{ background: '#fee', border: '1px solid #fcc', borderRadius: 6, padding: '5px 12px', cursor: 'pointer', fontSize: 12, color: 'var(--brand-danger)' }}
                     >
                       🗑 Briši

@@ -191,3 +191,14 @@ export const MOCK_USERS = [
 export const formatCena = (cena) => {
   return new Intl.NumberFormat('sr-RS', { style: 'decimal', minimumFractionDigits: 0 }).format(cena) + ' RSD';
 };
+export const isPunoletan = (datumRodjenja) => {
+  if (!datumRodjenja) return false;
+  const danas = new Date();
+  const rodjen = new Date(datumRodjenja);
+  let godine = danas.getFullYear() - rodjen.getFullYear();
+  const mesecRazlika = danas.getMonth() - rodjen.getMonth();
+  if (mesecRazlika < 0 || (mesecRazlika === 0 && danas.getDate() < rodjen.getDate())) {
+    godine--;
+  }
+  return godine >= 18;
+};

@@ -1,3 +1,4 @@
+import { orderService } from '../services/api';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
@@ -144,6 +145,136 @@ export const KorpaPage = () => {
   );
 };
 
+// ---------- PayPal demo modal ----------
+const PayPalModal = ({ ukupno, onClose, onSuccess }) => {
+  const [stage, setStage] = useState('login'); // 'login' | 'pay'
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleLogin = (e) => {
+    e.preventDefault();
+    if (!email.trim() || !password.trim()) return;
+    setLoading(true);
+    setTimeout(() => {
+      setLoading(false);
+      setStage('pay');
+    }, 700);
+  };
+
+  const handlePay = () => {
+    setLoading(true);
+    setTimeout(() => {
+      setLoading(false);
+      onSuccess(email);
+    }, 900);
+  };
+
+  return (
+    <div style={{
+      position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+      background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+      zIndex: 1000, padding: 20,
+    }} onClick={onClose}>
+      <div
+        onClick={e => e.stopPropagation()}
+        style={{
+          background: 'white', borderRadius: 12, width: '100%', maxWidth: 380,
+          boxShadow: '0 20px 60px rgba(0,0,0,0.3)', overflow: 'hidden',
+        }}
+      >
+        {/* PayPal header */}
+        <div style={{ padding: '20px 24px', borderBottom: '1px solid #eee', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 1 }}>
+            <span style={{ fontFamily: 'Arial, sans-serif', fontWeight: 700, fontSize: 22, color: '#003087' }}>Pay</span>
+            <span style={{ fontFamily: 'Arial, sans-serif', fontWeight: 700, fontSize: 22, color: '#0070ba' }}>Pal</span>
+          </div>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: '#999' }}>✕</button>
+        </div>
+
+        {stage === 'login' ? (
+          <form onSubmit={handleLogin} style={{ padding: '28px 24px' }}>
+            <p style={{ fontSize: 14, color: '#444', marginBottom: 20, textAlign: 'center' }}>
+              Prijavite se da biste platili <strong>{formatCena(ukupno)} RSD</strong>
+            </p>
+            <input
+              type="email"
+              placeholder="Email adresa"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              required
+              style={{
+                width: '100%', padding: '12px 14px', marginBottom: 12,
+                border: '1px solid #cbd2d6', borderRadius: 6, fontSize: 14, boxSizing: 'border-box'
+              }}
+            />
+            <input
+              type="password"
+              placeholder="Lozinka"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              required
+              style={{
+                width: '100%', padding: '12px 14px', marginBottom: 20,
+                border: '1px solid #cbd2d6', borderRadius: 6, fontSize: 14, boxSizing: 'border-box'
+              }}
+            />
+            <button
+              type="submit"
+              disabled={loading}
+              style={{
+                width: '100%', padding: '13px', background: '#0070ba', color: 'white',
+                border: 'none', borderRadius: 24, fontSize: 16, fontWeight: 600, cursor: 'pointer',
+              }}
+            >
+              {loading ? 'Prijavljivanje...' : 'Log In'}
+            </button>
+            <p style={{ fontSize: 11, color: '#999', textAlign: 'center', marginTop: 18 }}>
+              🔒 Demo prikaz — ovo nije pravi PayPal nalog, nikakvi podaci se ne šalju.
+            </p>
+          </form>
+        ) : (
+          <div style={{ padding: '28px 24px', textAlign: 'center' }}>
+            <div style={{
+              width: 48, height: 48, borderRadius: '50%', background: '#eaf4fb',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px', fontSize: 22
+            }}>
+              👤
+            </div>
+            <p style={{ fontSize: 13, color: '#666', marginBottom: 4 }}>Prijavljeni kao</p>
+            <p style={{ fontSize: 15, fontWeight: 600, marginBottom: 24 }}>{email}</p>
+
+            <div style={{ background: '#f7f9fa', borderRadius: 8, padding: '16px 20px', marginBottom: 24 }}>
+              <div style={{ fontSize: 13, color: '#666', marginBottom: 4 }}>Ukupno za plaćanje</div>
+              <div style={{ fontSize: 26, fontWeight: 700, color: '#003087' }}>{formatCena(ukupno)} RSD</div>
+            </div>
+
+            <button
+              onClick={handlePay}
+              disabled={loading}
+              style={{
+                width: '100%', padding: '13px', background: '#ffc439', color: '#003087',
+                border: 'none', borderRadius: 24, fontSize: 16, fontWeight: 700, cursor: 'pointer', marginBottom: 10,
+              }}
+            >
+              {loading ? 'Obrada...' : 'Pay Now'}
+            </button>
+            <button
+              onClick={() => setStage('login')}
+              style={{ width: '100%', padding: '10px', background: 'none', border: 'none', color: '#0070ba', fontSize: 13, cursor: 'pointer' }}
+            >
+              ← Odjavi se
+            </button>
+            <p style={{ fontSize: 11, color: '#999', marginTop: 14 }}>
+              🔒 Demo prikaz — simulacija plaćanja, bez prave naplate.
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
 export const CheckoutPage = () => {
   const dispatch = useDispatch();
   const { cartItems: items } = useSelector((state) => state.cart);
@@ -153,6 +284,11 @@ export const CheckoutPage = () => {
   const [form, setForm] = useState({ adresa: '', grad: '', postanski: '', telefon: '', napomena: '' });
   const [dostavaType, setDostavaType] = useState('dostava');
   const [paymentMethod, setPaymentMethod] = useState('pouzecem');
+  const [cardData, setCardData] = useState({ brojKartice: '', imeNaKartici: '', datumIsteka: '', cvv: '' });
+  const [paypalEmail, setPaypalEmail] = useState('');
+  const [paypalPotvrdjen, setPaypalPotvrdjen] = useState(false);
+  const [showPaypalModal, setShowPaypalModal] = useState(false);
+  const [paymentError, setPaymentError] = useState('');
   const [loading, setLoading] = useState(false);
   const [orderDone, setOrderDone] = useState(false);
   const [formError, setFormError] = useState('');
@@ -162,23 +298,20 @@ export const CheckoutPage = () => {
 
   const handleOrder = async () => {
     setLoading(true);
-    await new Promise(r => setTimeout(r, 1500));
     const novaNarudzbina = {
-      _id: `ORD-${Date.now()}`,
-      datum: new Date().toISOString().split('T')[0],
-      stavke: items.map(i => ({ naziv: i.naziv, qty: i.qty, cena: i.cena })),
+      stavke: items.map(i => ({ proizvod: i._id, naziv: i.naziv, kolicina: i.qty, cena: i.cena })),
       ukupno: ukupno,
-      dostavaType: dostavaType,
-      adresa: form.adresa,
-      grad: form.grad,
-      telefon: form.telefon,
-      paymentMethod: paymentMethod,
-      status: 'u obradi',
+      adresa: dostavaType === 'dostava' ? `${form.adresa}, ${form.grad} ${form.postanski}` : 'Lično preuzimanje',
     };
-    dispatch(addOrder(novaNarudzbina));
-    dispatch(clearCartItems());
-    setOrderDone(true);
-    setLoading(false);
+    try {
+      await orderService.create(novaNarudzbina);
+      dispatch(clearCartItems());
+      setOrderDone(true);
+    } catch (err) {
+      setFormError('Greška prilikom slanja narudžbine. Pokušajte ponovo.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (orderDone) {
@@ -199,6 +332,19 @@ export const CheckoutPage = () => {
 
   return (
     <div style={{ background: 'var(--brand-surface)', minHeight: '80vh', padding: '40px 0' }}>
+      {showPaypalModal && (
+        <PayPalModal
+          ukupno={ukupno}
+          onClose={() => setShowPaypalModal(false)}
+          onSuccess={(email) => {
+            setPaypalEmail(email);
+            setPaypalPotvrdjen(true);
+            setShowPaypalModal(false);
+            setStep(3);
+          }}
+        />
+      )}
+
       <div className="container" style={{ maxWidth: 900 }}>
         <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 36, marginBottom: 8 }}>Finalizacija narudžbine</h1>
 
@@ -299,7 +445,12 @@ export const CheckoutPage = () => {
                     ['kartica', '💳', 'Kreditna/debitna kartica', 'Visa, Mastercard, Maestro']].map(([val, icon, label, desc]) => (
                     <div
                       key={val}
-                      onClick={() => setPaymentMethod(val)}
+                      onClick={() => {
+                        setPaymentMethod(val);
+                        if (val === 'paypal' && !paypalPotvrdjen) {
+                          setShowPaypalModal(true);
+                        }
+                      }}
                       style={{
                         display: 'flex', alignItems: 'center', gap: 16,
                         padding: '18px 20px', borderRadius: 'var(--radius-sm)',
@@ -318,9 +469,130 @@ export const CheckoutPage = () => {
                       </div>
                     </div>
                   ))}
+
+                  {paymentMethod === 'paypal' && (
+                    <div style={{
+                      background: paypalPotvrdjen ? '#eafaf0' : 'var(--brand-surface)',
+                      border: paypalPotvrdjen ? '1px solid var(--brand-success)' : 'none',
+                      borderRadius: 'var(--radius-sm)', padding: 16, marginTop: 8,
+                      display: 'flex', alignItems: 'center', justifyContent: 'space-between'
+                    }}>
+                      {paypalPotvrdjen ? (
+                        <span style={{ fontSize: 13, color: 'var(--brand-success)', fontWeight: 600 }}>
+                          ✓ Povezan PayPal nalog: {paypalEmail}
+                        </span>
+                      ) : (
+                        <span style={{ fontSize: 13, color: 'var(--brand-text-muted)' }}>
+                          Nije povezan PayPal nalog
+                        </span>
+                      )}
+                      <button
+                        className="btn-outline"
+                        style={{ fontSize: 12, padding: '6px 14px' }}
+                        onClick={() => setShowPaypalModal(true)}
+                      >
+                        {paypalPotvrdjen ? 'Promeni nalog' : 'Poveži se sa PayPal'}
+                      </button>
+                    </div>
+                  )}
+
+                  {paymentMethod === 'kartica' && (
+                    <div style={{ background: 'var(--brand-surface)', borderRadius: 'var(--radius-sm)', padding: 20, marginTop: 8 }}>
+                      <h5 style={{ fontSize: 14, marginBottom: 14 }}>Podaci kartice</h5>
+                      <div className="row">
+                        <div className="col-12 mb-3">
+                          <label style={{ fontSize: 13, fontWeight: 600, display: 'block', marginBottom: 6 }}>Broj kartice</label>
+                          <input
+                            className="form-input"
+                            placeholder="1234 5678 9012 3456"
+                            maxLength={19}
+                            value={cardData.brojKartice}
+                            onChange={e => {
+                              const cleaned = e.target.value.replace(/[^\d]/g, '').slice(0, 16);
+                              const formatted = cleaned.replace(/(.{4})/g, '$1 ').trim();
+                              setCardData({ ...cardData, brojKartice: formatted });
+                            }}
+                          />
+                        </div>
+                        <div className="col-12 mb-3">
+                          <label style={{ fontSize: 13, fontWeight: 600, display: 'block', marginBottom: 6 }}>Ime na kartici</label>
+                          <input
+                            className="form-input"
+                            placeholder="PETAR PETROVIĆ"
+                            value={cardData.imeNaKartici}
+                            onChange={e => setCardData({ ...cardData, imeNaKartici: e.target.value })}
+                          />
+                        </div>
+                        <div className="col-6 mb-3">
+                          <label style={{ fontSize: 13, fontWeight: 600, display: 'block', marginBottom: 6 }}>Datum isteka</label>
+                          <input
+                            className="form-input"
+                            placeholder="MM/GG"
+                            maxLength={5}
+                            value={cardData.datumIsteka}
+                            onChange={e => {
+                              let v = e.target.value.replace(/[^\d]/g, '').slice(0, 4);
+                              if (v.length > 2) v = v.slice(0, 2) + '/' + v.slice(2);
+                              setCardData({ ...cardData, datumIsteka: v });
+                            }}
+                          />
+                        </div>
+                        <div className="col-6 mb-3">
+                          <label style={{ fontSize: 13, fontWeight: 600, display: 'block', marginBottom: 6 }}>CVV</label>
+                          <input
+                            className="form-input"
+                            placeholder="123"
+                            maxLength={3}
+                            type="password"
+                            value={cardData.cvv}
+                            onChange={e => setCardData({ ...cardData, cvv: e.target.value.replace(/[^\d]/g, '') })}
+                          />
+                        </div>
+                      </div>
+                      <p style={{ fontSize: 12, color: 'var(--brand-text-muted)' }}>
+                        🔒 Demo prikaz — podaci kartice se ne čuvaju i ne šalju nigde, samo simuliraju unos.
+                      </p>
+                    </div>
+                  )}
+
+                  {paymentError && (
+                    <div style={{ marginTop: 16, padding: '10px 14px', background: '#fff3f3', border: '1px solid var(--brand-danger)', borderRadius: 8, color: 'var(--brand-danger)', fontSize: 13 }}>
+                      ⚠️ {paymentError}
+                    </div>
+                  )}
+
                   <div style={{ display: 'flex', gap: 12, marginTop: 24 }}>
                     <button className="btn-outline" style={{ padding: '12px 24px' }} onClick={() => setStep(1)}>← Nazad</button>
-                    <button className="btn-brand" style={{ padding: '12px 32px' }} onClick={() => setStep(3)}>Nastavi →</button>
+                    <button className="btn-brand" style={{ padding: '12px 32px' }} onClick={() => {
+                      setPaymentError('');
+                      if (paymentMethod === 'paypal') {
+                        if (!paypalPotvrdjen) {
+                          setPaymentError('Povežite se sa PayPal nalogom da biste nastavili.');
+                          return;
+                        }
+                      }
+                      if (paymentMethod === 'kartica') {
+                        if (cardData.brojKartice.replace(/\s/g, '').length < 16) {
+                          setPaymentError('Unesite ispravan broj kartice (16 cifara).');
+                          return;
+                        }
+                        if (!cardData.imeNaKartici.trim()) {
+                          setPaymentError('Unesite ime kako stoji na kartici.');
+                          return;
+                        }
+                        if (!/^\d{2}\/\d{2}$/.test(cardData.datumIsteka)) {
+                          setPaymentError('Datum isteka mora biti u formatu MM/GG.');
+                          return;
+                        }
+                        if (cardData.cvv.length < 3) {
+                          setPaymentError('Unesite ispravan CVV kod (3 cifre).');
+                          return;
+                        }
+                      }
+                      setStep(3);
+                    }}>
+                      Nastavi →
+                    </button>
                   </div>
                 </div>
               )}
@@ -344,6 +616,16 @@ export const CheckoutPage = () => {
                       {' · '}
                       Dostava: {dostavaType === 'dostava' ? 'Na adresu' : 'Lično preuzimanje'}
                     </div>
+                    {paymentMethod === 'paypal' && paypalEmail && (
+                      <div style={{ fontSize: 13, color: 'var(--brand-text-muted)', marginTop: 4 }}>
+                        PayPal nalog: {paypalEmail}
+                      </div>
+                    )}
+                    {paymentMethod === 'kartica' && cardData.brojKartice && (
+                      <div style={{ fontSize: 13, color: 'var(--brand-text-muted)', marginTop: 4 }}>
+                        Kartica: •••• •••• •••• {cardData.brojKartice.slice(-4)}
+                      </div>
+                    )}
                   </div>
                   <div style={{ display: 'flex', gap: 12, marginTop: 24 }}>
                     <button className="btn-outline" style={{ padding: '12px 24px' }} onClick={() => setStep(2)}>← Nazad</button>

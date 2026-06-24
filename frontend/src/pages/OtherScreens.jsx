@@ -1,3 +1,4 @@
+import { orderService } from '../services/api';
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
@@ -99,9 +100,16 @@ export const ProfilPage = () => {
 };
 
 export const NarudzbinePage = () => {
-  const orders = useSelector((state) => state.orders);
-  const loading = false;
-  const error = '';
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    orderService.getMine()
+      .then(setOrders)
+      .catch(err => setError(err.message))
+      .finally(() => setLoading(false));
+  }, []);
 
   const statusColor = (s) => ({
     'isporučeno': { bg: '#d4edda', color: '#155724' },
@@ -142,7 +150,7 @@ export const NarudzbinePage = () => {
                     {formatCena(o.ukupno)} RSD
                   </div>
                   <div style={{ fontSize: 13, color: 'var(--brand-text-muted)', marginTop: 4 }}>
-                    {o.datum} · {o.dostavaType === 'dostava' ? 'Dostava na adresu' : o.dostavaType === 'preuzimanje' ? 'Lično preuzimanje' : o.dostavaType || 'Dostava'}
+                    {o.createdAt ? o.createdAt.split('T')[0] : ''} · {o.adresa || 'Dostava'}
                   </div>
                 </div>
                 <span style={{ padding: '6px 16px', borderRadius: 20, fontSize: 13, fontWeight: 600, background: sc.bg, color: sc.color }}>

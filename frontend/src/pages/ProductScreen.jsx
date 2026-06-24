@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { MOCK_PRODUCTS, formatCena } from '../utils/mockData';
+import { productService } from '../services/api';
+import { formatCena } from '../utils/mockData';
 import { useSelector, useDispatch } from 'react-redux';
 import { addToCart } from '../slices/cartSlice';
 
@@ -19,20 +20,37 @@ const ProizvodPage = () => {
   const navigate = useNavigate();
   const [qty, setQty] = useState(1);
 
-  const product = MOCK_PRODUCTS.find(p => p._id === id);
-  if (!product) return (
-    <div style={{ textAlign: 'center', padding: 80 }}>
-      <h2>Proizvod nije pronađen</h2>
-      <Link to="/proizvodi"><button className="btn-brand">Nazad na ponudu</button></Link>
-    </div>
-  );
+ const [product, setProduct] = useState(null);
+const [related, setRelated] = useState([]);
+const [loading, setLoading] = useState(true);
+
+useEffect(() => {
+  setLoading(true);
+  productService.getById(id)
+    .then(data => {
+      setProduct(data);
+      return productService.getAll({ kategorija: data.kategorija });
+    })
+    .then(all => {
+      setRelated(all.filter(p => p._id !== id).slice(0, 3));
+    })
+    .finally(() => setLoading(false));
+}, [id]);
+
+if (loading) return <div style={{ textAlign: 'center', padding: 80 }}>Učitavanje...</div>;
+
+if (!product) return (
+  <div style={{ textAlign: 'center', padding: 80 }}>
+    <h2>Proizvod nije pronađen</h2>
+    <Link to="/proizvodi"><button className="btn-brand">Nazad na ponudu</button></Link>
+  </div>
+);
 
   const icon = DRINK_ICONS[product.kategorija] || '🍶';
   const discountedPrice = product.akcija
     ? Math.round(product.cena * (1 - product.popust / 100))
     : product.cena;
 
-  const related = MOCK_PRODUCTS.filter(p => p.kategorija === product.kategorija && p._id !== product._id).slice(0, 3);
 
   const handleAddToCart = () => {
     for (let i = 0; i < qty; i++) dispatch(addToCart(product));
@@ -130,9 +148,9 @@ const ProizvodPage = () => {
 
             {/* Availability */}
             <div style={{ marginBottom: 24 }}>
-              {product.kolicina > 0 ? (
+              {product.na_stanju > 0 ? (
                 <span style={{ color: 'var(--brand-success)', fontWeight: 600, fontSize: 14 }}>
-                  ✓ Na lageru ({product.kolicina} kom)
+                  ✓ Na lageru ({product.na_stanju} kom)
                 </span>
               ) : (
                 <span style={{ color: 'var(--brand-danger)', fontWeight: 600, fontSize: 14 }}>
@@ -148,7 +166,7 @@ const ProizvodPage = () => {
                   <div className="quantity-control">
                     <button className="quantity-btn" onClick={() => setQty(q => Math.max(1, q - 1))}>−</button>
                     <span className="quantity-display">{qty}</span>
-                    <button className="quantity-btn" onClick={() => setQty(q => Math.min(product.kolicina, q + 1))}>+</button>
+                    <button className="quantity-btn" onClick={() => setQty(q => Math.min(product.na_stanju, q + 1))}>+</button>
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 12 }}>
@@ -156,7 +174,7 @@ const ProizvodPage = () => {
                     className="btn-brand"
                     style={{ flex: 1, padding: '14px 24px', fontSize: 15 }}
                     onClick={handleAddToCart}
-                    disabled={product.kolicina === 0}
+                    disabled={product.na_stanju === 0}
                   >
                     🛒 Dodaj u korpu
                   </button>
@@ -164,7 +182,7 @@ const ProizvodPage = () => {
                     className="btn-accent"
                     style={{ flex: 1, padding: '14px 24px', fontSize: 15 }}
                     onClick={() => { handleAddToCart(); navigate('/korpa'); }}
-                    disabled={product.kolicina === 0}
+                    disabled={product.na_stanju === 0}
                   >
                     Kupi odmah →
                   </button>

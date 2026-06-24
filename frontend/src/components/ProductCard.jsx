@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { addToCart } from '../slices/cartSlice';
-import { formatCena } from '../utils/mockData';
+import { formatCena, isPunoletan } from '../utils/mockData';
 
 const DRINK_ICONS = {
   'Viski': '🥃',
@@ -22,6 +22,8 @@ const ProductCard = ({ product }) => {
   const dispatch = useDispatch();
   const { userInfo } = useSelector((state) => state.auth);
   const isLoggedIn = () => !!userInfo;
+  const jeAlkohol = product.alkohol > 0;
+  const blokiranoZbogGodina = jeAlkohol && userInfo && !isPunoletan(userInfo.datumRodjenja);
 
   const icon = DRINK_ICONS[product.kategorija] || '🍶';
   const discountedPrice = product.akcija
@@ -111,23 +113,29 @@ const ProductCard = ({ product }) => {
               </button>
             </Link>
             {isLoggedIn() && (
-              <button
-                className="btn-brand"
-                style={{ padding: '7px 14px', fontSize: 12 }}
-                onClick={() => dispatch(addToCart(product))}
-                disabled={product.kolicina === 0}
-              >
-                {product.kolicina > 0 ? '+ Korpa' : 'Nema'}
-              </button>
-            )}
+          <button
+            className="btn-brand"
+            style={{ padding: '7px 14px', fontSize: 12, opacity: blokiranoZbogGodina ? 0.5 : 1, cursor: blokiranoZbogGodina ? 'not-allowed' : 'pointer' }}
+              onClick={() => { if (blokiranoZbogGodina) return; dispatch(addToCart(product)); }}
+              disabled={product.na_stanju === 0 || blokiranoZbogGodina}
+              title={blokiranoZbogGodina ? 'Morate imati 18+ godina za kupovinu alkohola' : undefined}
+      >
+        {blokiranoZbogGodina ? '🔒 18+' : product.na_stanju > 0 ? '+ Korpa' : 'Nema'}
+        </button>
+          )}
           </div>
         </div>
 
-        {product.kolicina < 10 && product.kolicina > 0 && (
+        {product.na_stanju < 10 && product.na_stanju > 0 && (
           <p style={{ fontSize: 11, color: '#e67e22', margin: '8px 0 0', fontWeight: 500 }}>
             ⚠ Ostalo samo {product.kolicina} kom
           </p>
         )}
+        {blokiranoZbogGodina && (
+  <p style={{ fontSize: 11, color: 'var(--brand-danger)', margin: '8px 0 0', fontWeight: 500 }}>
+    🔒 Morate imati 18+ godina za kupovinu ovog proizvoda
+  </p>
+)}
       </div>
     </div>
   );
